@@ -2,7 +2,102 @@ This file provides guidance when working with code in this repository. The READM
 
 # Project Notes
 
-<!-- Documentation for this specific project goes here. This will include both an articulation of what this project aims to accomplish as well as technical details about how it works. This means explaining the purpose of the project as a whole along with an overview of the design choices. -->
+**Keanu to Market** is a parody gift site that presents satirical startup/go-to-market wisdom delivered in Keanu Reeves' contemplative voice. Think "MEDDIC, but make it whoa." The site is intended as a shareable comedic gift for friends in tech/startup culture.
+
+## Chapter Arc
+
+Quotes are organized into 20 chapters forming a narrative arc from startup ideation through IPO/exit. Each chapter contains **3 quotes**.
+
+**Chapter calculation:**
+```
+chapterIndex = Math.min(20, Math.ceil(quoteId / 3))
+```
+
+- Quote ID 1-3 → Chapter 1
+- Quote ID 4-6 → Chapter 2
+- ...
+- Quote ID 58-60 → Chapter 20
+- Quote ID 61+ → Chapter 20 (capped)
+
+Each quote ID deterministically drives:
+- **Image selection**: Images are mapped to quotes via `images.manifest.json`
+- **Caption**: Stored alongside quotes in the data layer
+- **Chapter context**: Displayed in the UI to show narrative progression
+
+## Permalinks
+
+Every quote has a shareable permalink:
+
+```
+/q/:id
+```
+
+Example: `/q/17` loads quote #17 directly.
+
+**Copy Link behavior**: The share button copies the permalink to clipboard for easy sharing.
+
+## Debug Mode
+
+Append `?debug=1` to any URL to reveal quote metadata:
+
+```
+/q/17?debug=1
+```
+
+The debug panel shows:
+- Quote ID
+- Chapter index + chapter title
+- Attribution/source info
+- Image mapping details
+
+## Add Quote Backend
+
+New quotes can be added via a protected API endpoint:
+
+```
+POST /api/quotes
+Content-Type: application/json
+x-keanu-write-key: <your-key>
+
+{
+  "text": "The burn multiple is just... time. Compressed.",
+  "attribution": "On SaaS Metrics",
+  "chapter": 12
+}
+```
+
+**Security:**
+- Gated by environment variable `KEANU_TO_MARKET_WRITE_KEY`
+- Requests must include header `x-keanu-write-key` matching the env var
+- User-submitted quotes are stored separately in `src/data/user-quotes.json`
+
+## Analytics
+
+**GA4 Integration:**
+
+The Google Analytics 4 tag is added in `index.html` in the `<head>` section:
+
+```html
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-XXXXXXXXXX"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-XXXXXXXXXX');
+</script>
+```
+
+**Where to find your GA4 Measurement ID ("G-...")**:
+1. Go to [Google Analytics](https://analytics.google.com)
+2. Admin (gear icon, bottom left)
+3. Data Streams (under Property column)
+4. Select or create a Web stream
+5. Copy the **Measurement ID** (format: `G-XXXXXXXXXX`) [^1]
+
+Replace `G-XXXXXXXXXX` with your actual Measurement ID.
+
+[^1]: https://support.google.com/analytics/answer/9304153
 
 ---
 

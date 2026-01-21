@@ -11,10 +11,147 @@ const app = new Hono();
 const mode: Mode =
   process.env.NODE_ENV === "production" ? "production" : "development";
 
+// --- User Quotes Store Helpers ---
+const USER_QUOTES_PATH = "./src/data/quotes.json";
+
+interface UserQuote {
+  id: string;
+  originalQuote: string;
+  originalAuthor: string;
+  source?: string;
+  category: string;
+  createdAt: string;
+}
+
+interface UserQuotesStore {
+  schema: string;
+  quotes: UserQuote[];
+}
+
+async function readUserQuotes(): Promise<UserQuotesStore> {
+  try {
+    const file = Bun.file(USER_QUOTES_PATH);
+    const text = await file.text();
+    return JSON.parse(text);
+  } catch {
+    return { schema: "keanu-to-market.quotes.user.v1", quotes: [] };
+  }
+}
+
+function writeUserQuotes(store: UserQuotesStore): void {
+  Bun.write(USER_QUOTES_PATH, JSON.stringify(store, null, 2));
+}
+
+function normalizeForDedupe(text: string): string {
+  return text.toLowerCase().replace(/\s+/g, " ").trim();
+}
+
+const VALID_CATEGORIES = ["sales", "marketing", "product", "growth", "leadership", "strategy"];
+const MAX_QUOTE_LENGTH = 2000;
+const MAX_AUTHOR_LENGTH = 200;
+const MAX_SOURCE_LENGTH = 500;
+
+// --- API Routes ---
+
 /**
  * Add any API routes here.
  */
 app.get("/api/hello-zo", (c) => c.json({ msg: "Hello from Zo" }));
+
+// Health endpoint
+app.get("/api/health", (c) => {
+  return c.json({
+    ok: true,
+    timestamp: new Date().toISOString(),
+    version: "keanu-to-market"
+  });
+});
+
+// Gated quote submission endpoint
+app.post("/api/quotes", async (c) => {
+  const writeKey = process.env.KEANU_TO_MARKET_WRITE_KEY;
+  if (!writeKey) {
+    return c.json({ error: "Write access not configured" }, 401);
+  }
+
+  const providedKey = c.req.header("x-keanu-write-key");
+  if (!providedKey || providedKey !== writeKey) {
+    return c.json({ error: "Unauthorized" }, 401);
+  }
+
+  let body: Record<string, unknown>;
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ error: "Invalid JSON body" }, 400);
+  }
+
+  const { originalQuote, originalAuthor, source, category } = body;
+
+  // Validate required fields
+  if (!originalQuote || typeof originalQuote !== "string" || originalQuote.trim() === "") {
+    return c.json({ error: "originalQuote is required and must be non-empty" }, 400);
+  }
+  if (!originalAuthor || typeof originalAuthor !== "string" || originalAuthor.trim() === "") {
+    return c.json({ error: "originalAuthor is required and must be non-empty" }, 400);
+  }
+  if (!category || typeof category !== "string" || !VALID_CATEGORIES.includes(category)) {
+    return c.json({ error: `category is required and must be one of: ${VALID_CATEGORIES.join(", ")}` }, 400);
+  }
+
+  // Validate max lengths
+  if (originalQuote.length > MAX_QUOTE_LENGTH) {
+    return c.json({ error: `originalQuote exceeds max length of ${MAX_QUOTE_LENGTH}` }, 400);
+  }
+  if (originalAuthor.length > MAX_AUTHOR_LENGTH) {
+    return c.json({ error: `originalAuthor exceeds max length of ${MAX_AUTHOR_LENGTH}` }, 400);
+  }
+  if (source && typeof source === "string" && source.length > MAX_SOURCE_LENGTH) {
+    return c.json({ error: `source exceeds max length of ${MAX_SOURCE_LENGTH}` }, 400);
+  }
+
+  const store = await readUserQuotes();
+
+  // Dedupe check
+  const normalizedQuote = normalizeForDedupe(originalQuote as string);
+  const normalizedAuthor = normalizeForDedupe(originalAuthor as string);
+  const isDuplicate = store.quotes.some(
+    (q) =>
+      normalizeForDedupe(q.originalQuote) === normalizedQuote &&
+      normalizeForDedupe(q.originalAuthor) === normalizedAuthor
+  );
+
+  if (isDuplicate) {
+    return c.json({ error: "This quote already exists" }, 409);
+  }
+
+  const newQuote: UserQuote = {
+    id: crypto.randomUUID(),
+    originalQuote: (originalQuote as string).trim(),
+    originalAuthor: (originalAuthor as string).trim(),
+    source: source && typeof source === "string" ? source.trim() : undefined,
+    category: category as string,
+    createdAt: new Date().toISOString()
+  };
+
+  store.quotes.push(newQuote);
+  writeUserQuotes(store);
+
+  return c.json({ success: true, quote: newQuote }, 201);
+});
+
+// Debug endpoint (only when DEBUG_MODE=1)
+app.get("/api/debug", async (c) => {
+  if (process.env.DEBUG_MODE !== "1") {
+    return c.json({ error: "Not found" }, 404);
+  }
+
+  const store = await readUserQuotes();
+  return c.json({
+    writeEnabled: !!process.env.KEANU_TO_MARKET_WRITE_KEY,
+    userQuotesCount: store.quotes.length
+  });
+});
 
 // Event registration endpoints (namespaced under _zo to avoid conflicts)
 app.get("/api/_zo/demo/registrations", (c) => {

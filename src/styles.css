@@ -11,6 +11,15 @@
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 
+  /* Zen Palette - Serene, muted tones */
+  --zen-bg: oklch(0.15 0.005 50);
+  --zen-sage: oklch(0.45 0.04 160);
+  --zen-sand: oklch(0.75 0.03 80);
+  --zen-ink: oklch(0.92 0.005 90);
+  --zen-gold: oklch(0.65 0.12 75);
+  --zen-mist: oklch(0.35 0.015 200);
+  --zen-glow: oklch(0.55 0.08 70);
+
   --radius: 0.625rem;
   --background: oklch(1 0 0);
   --foreground: oklch(0.147 0.004 49.25);
@@ -127,5 +136,9 @@ body {
   }
   body {
     @apply bg-background text-foreground;
+  }
+  ::selection {
+    background: oklch(0.646 0.222 41.116 / 0.25);
+    color: oklch(0.985 0.001 106.423);
   }
 }
