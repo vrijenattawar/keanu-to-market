@@ -4,11 +4,14 @@
  * Sources verified via X API and web research
  */
 
+import { getChapterIndexForQuoteId } from "./chapters";
+
 export interface KeanuQuote {
   id: number;
   keanuQuote: string;
   originalQuote: string;
   originalAuthor: string;
+  authorUrl?: string;
   source?: string;
   verification: 'verified' | 'likely' | 'unverified';
   category: 'sales' | 'marketing' | 'product' | 'growth' | 'leadership' | 'strategy';
@@ -588,6 +591,43 @@ export const quotes: KeanuQuote[] = [
     category: "growth"
   }
 ];
+
+/**
+ * Get quotes for a specific transcendence level
+ * Level 1: quotes 1-15, Level 2: quotes 16-30, Level 3: quotes 31-45, Level 4: quotes 46+
+ */
+export function getQuotesByLevel(level: number): KeanuQuote[] {
+  const ranges: Record<number, [number, number]> = {
+    1: [1, 15],
+    2: [16, 30],
+    3: [31, 45],
+    4: [46, 999]
+  };
+  const [min, max] = ranges[level] || [1, 999];
+  return quotes.filter(q => q.id >= min && q.id <= max);
+}
+
+/**
+ * Get a random quote for a level, avoiding recently shown chapter images
+ */
+export function getRandomQuoteByLevelAvoidingImages(level: number, recentChapterNumbers: number[]): KeanuQuote {
+  const levelQuotes = getQuotesByLevel(level);
+  
+  // Filter out quotes whose chapters were recently shown
+  const availableQuotes = levelQuotes.filter(q => {
+    const chapterIndex = getChapterIndexForQuoteId(q.id);
+    return !recentChapterNumbers.includes(chapterIndex);
+  });
+  
+  // If all are filtered out, fall back to any quote in the level
+  const pool = availableQuotes.length > 0 ? availableQuotes : levelQuotes;
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
+export function getRandomQuoteByLevel(level: number): KeanuQuote {
+  const levelQuotes = getQuotesByLevel(level);
+  return levelQuotes[Math.floor(Math.random() * levelQuotes.length)];
+}
 
 export function getRandomQuote(): KeanuQuote {
   return quotes[Math.floor(Math.random() * quotes.length)];

@@ -47,3 +47,19 @@ export function getChapterForQuoteId(quoteId: number): Chapter {
   const chapterIndex = getChapterIndexForQuoteId(quoteId);
   return CHAPTERS[chapterIndex - 1];
 }
+
+/**
+ * Get transcendence level (1-4) for a quote id
+ * Maps 20 chapters to 4 transcendence levels:
+ * - Level 1: Chapters 1-5 (quotes 1-15) - Early GTM learnings
+ * - Level 2: Chapters 6-10 (quotes 16-30) - Building momentum
+ * - Level 3: Chapters 11-15 (quotes 31-45) - Approaching enlightenment
+ * - Level 4: Chapters 16-20 (quotes 46-58+) - Full GTM transcendence
+ */
+export function getTranscendenceLevel(quoteId: number): number {
+  const chapter = getChapterIndexForQuoteId(quoteId);
+  if (chapter <= 5) return 1;
+  if (chapter <= 10) return 2;
+  if (chapter <= 15) return 3;
+  return 4;
+}
